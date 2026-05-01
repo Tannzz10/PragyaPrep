@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { FiMenu, FiX, FiBell, FiSun, FiMoon, FiUser } from "react-icons/fi";
 
 const sectionIds = ["Home", "AboutUs", "Topics", "Practice", "Dashboard"];
@@ -6,21 +7,25 @@ const sectionIds = ["Home", "AboutUs", "Topics", "Practice", "Dashboard"];
 export const Header = () => {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [activeLink, setActiveLink] = useState("#Home");
-  const [darkMode, setDarkMode] = useState(false); // Light mode default
+  const [darkMode, setDarkMode] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // Handle dark mode toggle
+  const isDashboardRoute = location.pathname === "/dashboard";
+
   useEffect(() => {
     if (darkMode) document.documentElement.classList.add("dark");
     else document.documentElement.classList.remove("dark");
   }, [darkMode]);
 
-  // Prevent background scroll when mobile menu open
   useEffect(() => {
     document.body.style.overflow = showMobileMenu ? "hidden" : "auto";
   }, [showMobileMenu]);
 
-  // Scrollspy
+  // Scrollspy — DISABLED when on /dashboard route
   useEffect(() => {
+    if (isDashboardRoute) return; // ← key fix: skip scrollspy on dashboard
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -41,49 +46,68 @@ export const Header = () => {
         if (section) observer.unobserve(section);
       });
     };
-  }, []);
+  }, [isDashboardRoute]); // ← re-run when route changes
 
-  // Smooth scroll
-  const handleNavClick = (href) => {
-    setActiveLink(href);
+  const handleNavClick = (id) => {
     setShowMobileMenu(false);
-    const target = document.querySelector(href);
-    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    if (id === "Dashboard") {
+      setActiveLink(""); // ← clear section highlight when going to Dashboard
+      navigate("/dashboard");
+    } else {
+      const href = `#${id}`;
+      setActiveLink(href);
+
+      // If coming back from dashboard, navigate home first then scroll
+      if (isDashboardRoute) {
+        navigate("/");
+        setTimeout(() => {
+          const target = document.querySelector(href);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 100);
+      } else {
+        const target = document.querySelector(href);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  };
+
+  // Single source of truth for active state per nav item
+  const isActive = (id) => {
+    if (id === "Dashboard") return isDashboardRoute;
+    return !isDashboardRoute && activeLink === `#${id}`;
   };
 
   return (
     <nav className="sticky top-0 z-50 bg-gradient-to-r from-white via-blue-50 to-white shadow-lg transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-5 py-3 flex justify-between items-center">
         {/* Logo */}
-        <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-orange-500 text-transparent bg-clip-text cursor-pointer">
+        <h1
+          className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-orange-500 text-transparent bg-clip-text cursor-pointer"
+          onClick={() => navigate("/")}
+        >
           SilentVoice
         </h1>
 
         {/* Desktop Menu */}
         <ul className="hidden lg:flex items-center gap-8 font-medium text-gray-700">
-          {sectionIds.map((id) => {
-            const href = `#${id}`;
-            return (
-              <li
-                key={id}
-                onClick={() => handleNavClick(href)}
-                className={`cursor-pointer hover:text-orange-500 transition relative ${
-                  activeLink === href
-                    ? "text-orange-500 after:content-[''] after:absolute after:w-full after:h-[2px] after:bg-orange-500 after:bottom-[-4px] after:left-0"
-                    : ""
-                }`}
-              >
-                {id === "AboutUs"
-                  ? "About Us"
-                  : id.charAt(0).toUpperCase() + id.slice(1)}
-              </li>
-            );
-          })}
+          {sectionIds.map((id) => (
+            <li
+              key={id}
+              onClick={() => handleNavClick(id)}
+              className={`cursor-pointer hover:text-orange-500 transition relative ${
+                isActive(id)
+                  ? "text-orange-500 after:content-[''] after:absolute after:w-full after:h-[2px] after:bg-orange-500 after:bottom-[-4px] after:left-0"
+                  : ""
+              }`}
+            >
+              {id === "AboutUs" ? "About Us" : id}
+            </li>
+          ))}
         </ul>
 
         {/* Icons */}
         <div className="flex items-center gap-4">
-          {/* Notifications */}
           <div className="relative cursor-pointer group">
             <FiBell className="text-gray-600 text-xl hover:text-orange-500 transition" />
             <span className="absolute top-[-6px] right-[-6px] bg-red-500 text-white text-[10px] font-bold rounded-full px-[5px] py-[1px]">
@@ -91,24 +115,17 @@ export const Header = () => {
             </span>
           </div>
 
-          {/* Theme Toggle */}
           <button
             onClick={() => setDarkMode(!darkMode)}
             className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
           >
-            {darkMode ? (
-              <FiSun className="text-yellow-400" />
-            ) : (
-              <FiMoon className="text-gray-600" />
-            )}
+            {darkMode ? <FiSun className="text-yellow-400" /> : <FiMoon className="text-gray-600" />}
           </button>
 
-          {/* User Icon */}
           <div className="cursor-pointer p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition">
             <FiUser className="text-gray-700 text-xl" />
           </div>
 
-          {/* Mobile Menu Button */}
           <button
             onClick={() => setShowMobileMenu(true)}
             className="lg:hidden p-2 rounded-md hover:bg-gray-200 transition"
@@ -133,25 +150,19 @@ export const Header = () => {
         </div>
 
         <ul className="flex flex-col gap-6 mt-6 px-6 text-lg font-medium">
-          {sectionIds.map((id) => {
-            const href = `#${id}`;
-            return (
-              <li
-                key={id}
-                onClick={() => handleNavClick(href)}
-                className={`cursor-pointer hover:text-orange-500 transition ${
-                  activeLink === href ? "text-orange-500" : ""
-                }`}
-              >
-                {id === "AboutUs"
-                  ? "About Us"
-                  : id.charAt(0).toUpperCase() + id.slice(1)}
-              </li>
-            );
-          })}
+          {sectionIds.map((id) => (
+            <li
+              key={id}
+              onClick={() => handleNavClick(id)}
+              className={`cursor-pointer hover:text-orange-500 transition ${
+                isActive(id) ? "text-orange-500" : ""
+              }`}
+            >
+              {id === "AboutUs" ? "About Us" : id}
+            </li>
+          ))}
         </ul>
 
-        {/* Mobile Bottom Icons */}
         <div className="mt-10 flex justify-center gap-6 text-2xl text-gray-600">
           <FiBell className="hover:text-orange-500 transition" />
           <FiUser className="hover:text-orange-500 transition" />
